@@ -215,6 +215,21 @@ function NewsAdminPage() {
               />
             </div>
 
+            <div className="form-group">
+            <label htmlFor="display_order">
+              Orden de visualización </label>
+            <input
+              id="display_order"
+              type="number"
+              min={editingId ? 1 : 0}
+              step="1"
+              className="form-imput"
+              value={form.display_order}
+              onChange={(e) => updateFormField('display_order', e.target.value)}
+            />
+            
+          </div>
+
           </div>
 
           <div className="form-actions">
@@ -269,7 +284,7 @@ function NewsAdminPage() {
                 <tr>
                   <th>Título</th>
                   <th>Contenido</th>
-                  <th>Recursos</th>
+                  <th>Orden</th>
                   <th>Fecha</th>
                   <th className="text-end">Acciones</th>
                 </tr>
@@ -301,11 +316,7 @@ function NewsAdminPage() {
                       </td>
 
                       <td>
-                        {item.youtube_url && (
-                          <a href={item.youtube_url} target="_blank" rel="noreferrer">
-                            YouTube
-                          </a>
-                        )}
+                        {item.display_order}
                       </td>
 
                       <td>{formatDate(item.created_at)}</td>

@@ -74,7 +74,8 @@ CREATE TABLE news (
     youtube_url TEXT,
     external_url TEXT,
     slug VARCHAR(200) UNIQUE,
-    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    display_order INTEGER DEFAULT 0
 );
 
 -- =========================
@@ -115,6 +116,7 @@ CREATE TABLE google_reviews (
 CREATE INDEX idx_users_role_id ON users(role_id);
 CREATE INDEX idx_lawyers_display_order ON lawyers(display_order);
 CREATE INDEX idx_news_created_at ON news(created_at);
+CREATE INDEX idx_news_display_order ON news(display_order);
 CREATE INDEX idx_carousel_display_order ON carousel_home(display_order);
 CREATE INDEX idx_lawyer_area_area_id ON lawyer_area(area_id);
 CREATE INDEX idx_carousel_news_id ON carousel_home(news_id);

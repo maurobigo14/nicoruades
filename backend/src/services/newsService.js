@@ -36,6 +36,20 @@ function validateYoutubeUrl(value) {
   return value;
 }
 
+function parseDisplayOrder(value) {
+  const parsed = Number(value);
+
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+
+  return parsed;
+}
+
+function clampDisplayOrder(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
 function slugify(text) {
   return String(text)
     .normalize('NFD')
@@ -48,17 +62,17 @@ function slugify(text) {
     .slice(0, 180);
 }
 
-async function buildUniqueSlug(title, excludeNewsId = null) {
+async function buildUniqueSlug(title, excludeNewsId = null, dbClient) {
   const baseSlug = slugify(title) || 'noticia';
 
-  if (!(await newsRepository.existsSlug(baseSlug, excludeNewsId))) {
+  if (!(await newsRepository.existsSlug(baseSlug, excludeNewsId, dbClient))) {
     return baseSlug;
   }
 
   let counter = 2;
   while (counter <= 9999) {
     const candidate = `${baseSlug}-${counter}`;
-    if (!(await newsRepository.existsSlug(candidate, excludeNewsId))) {
+    if (!(await newsRepository.existsSlug(candidate, excludeNewsId, dbClient))) {
       return candidate;
     }
     counter++;
@@ -117,6 +131,7 @@ function normalizePayload(body, previousNews = null) {
 // 🚀 CREATE
 async function createNews(body, files) {
   const payload = normalizePayload(body);
+  const requestedDisplayOrder = parseDisplayOrder(body.display_order);
 
   if (files?.img_desktop) {
     const result = await uploadToCloudinary(files.img_desktop[0].buffer);
@@ -128,9 +143,23 @@ async function createNews(body, files) {
     payload.img_mobile = result.secure_url;
   }
 
-  payload.slug = await buildUniqueSlug(payload.title);
+  return newsRepository.withTransaction(async (client) => {
+    const maxDisplayOrder = await newsRepository.getMaxDisplayOrder(client);
+    const displayOrder = clampDisplayOrder(
+      requestedDisplayOrder ?? maxDisplayOrder + 1,
+      1,
+      maxDisplayOrder + 1
+    );
 
-  return newsRepository.createNews(payload);
+    if (displayOrder <= maxDisplayOrder) {
+      await newsRepository.shiftDisplayOrderForInsert(displayOrder, client);
+    }
+
+    payload.display_order = displayOrder;
+    payload.slug = await buildUniqueSlug(payload.title, null, client);
+
+    return newsRepository.createNews(payload, client);
+  });
 }
 
 // 🔍 GET
@@ -201,22 +230,43 @@ async function updateNews(newsId, body, files) {
     payload.img_mobile = result.secure_url;
   }
 
-  payload.slug = payload.titleChanged
-    ? await buildUniqueSlug(payload.title, newsId)
-    : existingNews.slug;
+  const requestedDisplayOrder = parseDisplayOrder(body.display_order);
 
-  return newsRepository.updateNews(newsId, payload);
+  return newsRepository.withTransaction(async (client) => {
+    const maxDisplayOrder = await newsRepository.getMaxDisplayOrder(client);
+    const currentDisplayOrder = existingNews.display_order > 0 ? existingNews.display_order : 1;
+    const nextDisplayOrder = clampDisplayOrder(
+      requestedDisplayOrder ?? currentDisplayOrder,
+      1,
+      Math.max(1, maxDisplayOrder)
+    );
+
+    if (nextDisplayOrder !== currentDisplayOrder) {
+      await newsRepository.shiftDisplayOrderForUpdate(currentDisplayOrder, nextDisplayOrder, client);
+    }
+
+    payload.display_order = nextDisplayOrder;
+    payload.slug = payload.titleChanged
+      ? await buildUniqueSlug(payload.title, newsId, client)
+      : existingNews.slug;
+
+    return newsRepository.updateNews(newsId, payload, client);
+  });
 }
 
 // 🗑 DELETE
 async function deleteNews(newsId) {
-  const removed = await newsRepository.deleteNews(newsId);
+  return newsRepository.withTransaction(async (client) => {
+    const removed = await newsRepository.deleteNews(newsId, client);
 
-  if (!removed) {
-    throw buildError('Noticia no encontrada.', 404);
-  }
+    if (!removed) {
+      throw buildError('Noticia no encontrada.', 404);
+    }
 
-  return removed;
+    await newsRepository.shiftDisplayOrderAfterDelete(removed.display_order, client);
+
+    return removed;
+  });
 }
 
 module.exports = {

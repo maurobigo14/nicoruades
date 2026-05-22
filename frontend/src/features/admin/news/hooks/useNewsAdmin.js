@@ -12,9 +12,20 @@ function createInitialForm() {
     content: '',
     youtube_url: '',
     external_url: '',
+    display_order: '',
     img_desktop_file: null,
     img_mobile_file: null,
   }
+}
+
+function normalizeDisplayOrder(value) {
+  if (value === '' || value === null || value === undefined) {
+    return null
+  }
+
+  const parsed = Number(value)
+
+  return Number.isFinite(parsed) ? parsed : null
 }
 
 function buildPayload(form) {
@@ -23,6 +34,7 @@ function buildPayload(form) {
     content: form.content.trim(),
     youtube_url: form.youtube_url.trim(),
     external_url: form.external_url.trim(),
+    display_order: normalizeDisplayOrder(form.display_order),
     img_desktop_file: form.img_desktop_file,
     img_mobile_file: form.img_mobile_file,
   }
@@ -106,6 +118,7 @@ export function useNewsAdmin() {
       content: item.content || '',
       youtube_url: item.youtube_url || '',
       external_url: item.external_url || '',
+      display_order: item.display_order ?? '',
       img_desktop_file: null,
       img_mobile_file: null,
     })

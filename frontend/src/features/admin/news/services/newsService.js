@@ -15,6 +15,7 @@ function buildNewsFormData(payload) {
   formData.append('content', payload.content ?? '')
   formData.append('youtube_url', payload.youtube_url ?? '')
   formData.append('external_url', payload.external_url ?? '')
+  formData.append('display_order', payload.display_order ?? 0)
 
   if (payload.img_desktop_file) {
     formData.append('img_desktop', payload.img_desktop_file)
